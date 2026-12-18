@@ -192,11 +192,50 @@
       justify-content: space-between;
       align-items: center;
       font-size: 0.86rem;
-      padding: 4px 0;
+      padding: 5px 0;
       border-bottom: 1px dashed var(--border);
       gap: 8px;
     }
     .debt-line:last-child { border-bottom: none; }
+    .mov-cargo { color: var(--danger); font-weight: 700; }
+    .mov-abono { color: var(--success); font-weight: 700; }
+
+    .transfer-card {
+      margin-top: 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .clabe-box {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-top: 8px;
+    }
+    .clabe-code {
+      flex: 1;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9rem;
+      font-weight: 700;
+      overflow-x: auto;
+    }
+    .qr-preview {
+      margin-top: 12px;
+      text-align: center;
+    }
+    .qr-preview img {
+      max-width: 190px;
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      padding: 6px;
+    }
 
     .stats-grid {
       display: grid;
@@ -328,6 +367,32 @@
     </div>
 
     <div id="debtsList"></div>
+
+    <!-- TARJETA DE TRANSFERENCIA RÁPIDA + QR -->
+    <div class="card">
+      <div class="row-between">
+        <div>
+          <h3 style="margin:0;font-size:1rem;">Transferencia rápida y QR</h3>
+          <div class="item-meta">Comparte datos al instante cuando te paguen por transferencia</div>
+        </div>
+        <button class="btn-light btn-sm" id="toggleTransferBtn" onclick="toggleTransferCard()">Mostrar</button>
+      </div>
+
+      <div id="transferCardBody" class="transfer-card" style="display:none;">
+        <div style="font-size:0.88rem;"><strong>Titular:</strong> David Aaron Moreno Arredondo</div>
+        <div style="font-size:0.88rem;margin-top:2px;"><strong>Banco:</strong> <span id="transferBankLabel"></span></div>
+        <div class="clabe-box">
+          <div class="clabe-code" id="transferClabeLabel"></div>
+          <button class="btn-primary btn-sm" onclick="copyClabe()">Copiar</button>
+        </div>
+        <div class="qr-preview">
+          <img src="qr-pago.png" alt="QR de transferencia Spaik Store" onerror="this.style.display='none'; document.getElementById('qrFallback').style.display='block';" />
+          <div id="qrFallback" style="display:none;font-size:0.78rem;color:var(--muted);margin-top:6px;">
+            Sube tu imagen <b>qr-pago.png</b> a la raíz del repositorio para mostrar el QR aquí.
+          </div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- TAB 3: RESUMEN -->
@@ -413,7 +478,7 @@
   </div>
 </div>
 
-<!-- MODAL: NUEVA LISTA / EDITAR Y SEGUIR AGREGANDO -->
+<!-- MODAL: NUEVA LISTA / AGREGAR CARGOS -->
 <div class="modal-backdrop" id="saleModal">
   <div class="modal">
     <div class="modal-header">
@@ -425,34 +490,41 @@
     <label>Nombre del comprador</label>
     <input type="text" id="saleCustomer" placeholder="Ej. Juan Pérez" />
 
-    <div class="divider-text">Agregar del inventario</div>
+    <div class="divider-text">Agregar cargo del inventario</div>
     <div class="row">
       <select id="saleInvSelect" style="flex:2;"></select>
       <input type="number" id="saleInvQty" min="1" value="1" style="flex:0.7;" />
-      <button class="btn-dark btn-sm" onclick="addInvItemToDraft()">+ Añadir</button>
+      <button class="btn-dark btn-sm" onclick="addInvItemToDraft()">+ Cargo</button>
     </div>
 
-    <div class="divider-text">Agregar producto libre (fuera del inventario)</div>
-    <input type="text" id="freeName" placeholder="Nombre del artículo o concepto" style="margin-bottom:6px;" />
+    <div class="divider-text">Agregar cargo libre (fuera del inventario)</div>
+    <input type="text" id="freeName" placeholder="Nombre del artículo o adeudo previo" style="margin-bottom:6px;" />
     <div class="row">
       <input type="number" id="freeQty" min="1" value="1" placeholder="Cant." style="flex:0.8;" />
       <input type="number" id="freePrice" min="0" step="0.5" placeholder="Precio c/u ($)" style="flex:1.2;" />
-      <button class="btn-primary btn-sm" onclick="addFreeItemToDraft()">+ Añadir</button>
+      <button class="btn-primary btn-sm" onclick="addFreeItemToDraft()">+ Cargo</button>
     </div>
 
-    <div class="divider-text">Productos en esta lista</div>
+    <div class="divider-text">Cargos en esta lista</div>
     <div id="draftItemsList" class="debt-items"></div>
 
     <div class="row" style="margin-top:8px;">
       <div style="flex:1;">
-        <label>Total de la lista</label>
-        <div id="draftTotal" style="font-size:1.25rem;font-weight:800;">$0.00</div>
+        <label>Total cargos</label>
+        <div id="draftTotal" style="font-size:1.15rem;font-weight:800;">$0.00</div>
       </div>
       <div style="flex:1;">
-        <label>Total pagado / abonado ($)</label>
-        <input type="number" id="salePaid" min="0" step="0.5" value="0" />
+        <label>Abono inicial hoy ($)</label>
+        <input type="number" id="saleInitialPaid" min="0" step="0.5" value="0" />
       </div>
     </div>
+
+    <label>Método del abono inicial</label>
+    <select id="saleInitialMethod">
+      <option value="Efectivo">Efectivo</option>
+      <option value="Transferencia">Transferencia</option>
+      <option value="Tarjeta">Tarjeta</option>
+    </select>
 
     <label>Nota (opcional)</label>
     <input type="text" id="saleNote" placeholder="Ej. Quedó de pagar el viernes" />
@@ -461,7 +533,7 @@
   </div>
 </div>
 
-<!-- MODAL: REGISTRAR ABONO -->
+<!-- MODAL: REGISTRAR ABONO CON FECHA Y MÉTODO -->
 <div class="modal-backdrop" id="payModal">
   <div class="modal">
     <div class="modal-header">
@@ -470,12 +542,25 @@
     </div>
     <input type="hidden" id="paySaleId" />
     <div id="payInfo" style="font-size:0.9rem;margin-bottom:8px;"></div>
+
     <label>Monto del abono ($)</label>
     <input type="number" id="payAmount" min="0.5" step="0.5" placeholder="0.00" />
+
+    <label>Fecha del abono</label>
+    <input type="date" id="payDate" />
+
+    <label>Método de pago</label>
+    <select id="payMethod">
+      <option value="Transferencia">Transferencia</option>
+      <option value="Efectivo">Efectivo</option>
+      <option value="Tarjeta">Tarjeta</option>
+    </select>
+
     <div class="row" style="margin-top:12px;">
       <button class="btn-success" style="flex:1;" onclick="applyPayment()">Guardar abono</button>
       <button class="btn-dark" onclick="payFull()">Liquidar todo</button>
     </div>
+    <button class="btn-light btn-block btn-sm" style="margin-top:8px;" onclick="copyClabe()">Copiar CLABE para transferencia</button>
   </div>
 </div>
 
@@ -483,6 +568,13 @@
 
 <script>
   const STORAGE_KEY = 'spaik_store_data_v1';
+
+  // Configura aquí tus datos reales antes de subir a GitHub
+  const TRANSFER_CONFIG = {
+    holder: 'David Aaron Moreno Arredondo',
+    bank: 'Configura tu banco',
+    clabe: '000000000000000000'
+  };
 
   const defaultData = {
     sections: ['Electrónica', 'Ropa', 'Calzado', 'Juguetes', 'Papelería', 'Hogar'],
@@ -496,6 +588,73 @@
   let debtFilter = 'todos';
   let draftItems = [];
 
+  function todayIso() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function formatDateMx(isoOrStr) {
+    if (!isoOrStr) return todayIso();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(isoOrStr)) {
+      const [y, m, d] = isoOrStr.split('-');
+      return `${d}/${m}/${y}`;
+    }
+    return String(isoOrStr);
+  }
+
+  function normalizeSale(s) {
+    const items = Array.isArray(s.items) ? s.items.map(it => ({ ...it })) : [];
+    let movements = Array.isArray(s.movements) ? s.movements.map(m => ({ ...m })) : null;
+
+    if (!movements) {
+      movements = [];
+      items.forEach(it => {
+        const qty = Number(it.qty) || 1;
+        const price = Number(it.price) || 0;
+        movements.push({
+          id: 'm_' + Math.random().toString(36).slice(2, 8),
+          type: 'cargo',
+          concept: `${qty}x ${it.name || 'Artículo'}`,
+          qty,
+          unitPrice: price,
+          amount: qty * price,
+          method: 'Cuenta',
+          date: s.createdAt ? new Date(s.createdAt).toISOString().slice(0, 10) : todayIso()
+        });
+      });
+      const legacyPaid = Number(s.paid) || 0;
+      if (legacyPaid > 0) {
+        movements.push({
+          id: 'm_' + Math.random().toString(36).slice(2, 8),
+          type: 'abono',
+          concept: 'Abono previo',
+          qty: 1,
+          unitPrice: legacyPaid,
+          amount: legacyPaid,
+          method: 'Registrado',
+          date: s.updatedAt ? new Date(s.updatedAt).toISOString().slice(0, 10) : todayIso()
+        });
+      }
+    }
+
+    const totals = calcSaleTotals(movements);
+    return {
+      ...s,
+      items,
+      movements,
+      total: totals.charges,
+      paid: totals.payments
+    };
+  }
+
+  function calcSaleTotals(movements = []) {
+    return movements.reduce((acc, m) => {
+      const amt = Number(m.amount) || 0;
+      if (m.type === 'abono') acc.payments += amt;
+      else acc.charges += amt;
+      return acc;
+    }, { charges: 0, payments: 0 });
+  }
+
   function loadData() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -504,7 +663,7 @@
       return {
         sections: Array.isArray(parsed.sections) && parsed.sections.length ? parsed.sections : [...defaultData.sections],
         products: Array.isArray(parsed.products) ? parsed.products : [],
-        sales: Array.isArray(parsed.sales) ? parsed.sales : [],
+        sales: Array.isArray(parsed.sales) ? parsed.sales.map(normalizeSale) : [],
         showQty: typeof parsed.showQty === 'boolean' ? parsed.showQty : true
       };
     } catch {
@@ -530,6 +689,29 @@
   function openModal(id) { document.getElementById(id).classList.add('open'); }
   function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
+  function initTransferCard() {
+    document.getElementById('transferBankLabel').textContent = TRANSFER_CONFIG.bank;
+    document.getElementById('transferClabeLabel').textContent = TRANSFER_CONFIG.clabe;
+  }
+
+  function toggleTransferCard() {
+    const body = document.getElementById('transferCardBody');
+    const btn = document.getElementById('toggleTransferBtn');
+    const isHidden = body.style.display === 'none';
+    body.style.display = isHidden ? 'block' : 'none';
+    btn.textContent = isHidden ? 'Ocultar' : 'Mostrar';
+  }
+
+  async function copyClabe() {
+    const clabe = TRANSFER_CONFIG.clabe.trim();
+    try {
+      await navigator.clipboard.writeText(clabe);
+      showToast('CLABE copiada');
+    } catch {
+      prompt('Copia tu CLABE:', clabe);
+    }
+  }
+
   // Navigation
   document.querySelectorAll('.nav-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -551,7 +733,6 @@
   });
 
   document.getElementById('headerAddBtn').onclick = () => openProductModal();
-
   document.getElementById('searchInput').addEventListener('input', renderInventory);
 
   document.getElementById('qtySwitch').checked = state.showQty;
@@ -733,7 +914,7 @@
     showToast('Sección agregada');
   }
 
-  // SALES / FIADOS
+  // SALES / FIADOS (BITÁCORA DE CARGOS Y ABONOS)
   function openSaleModal(saleId = null) {
     const invSel = document.getElementById('saleInvSelect');
     if (state.products.length) {
@@ -748,21 +929,21 @@
     document.getElementById('freeQty').value = '1';
     document.getElementById('freePrice').value = '';
     document.getElementById('saleInvQty').value = '1';
+    document.getElementById('saleInitialPaid').value = '0';
+    document.getElementById('saleInitialMethod').value = 'Efectivo';
 
     if (saleId) {
-      const s = state.sales.find(x => x.id === saleId);
+      const s = normalizeSale(state.sales.find(x => x.id === saleId));
       if (!s) return;
-      document.getElementById('saleModalTitle').textContent = 'Editar / agregar a lista';
+      document.getElementById('saleModalTitle').textContent = 'Agregar cargos a lista';
       document.getElementById('editSaleId').value = s.id;
       document.getElementById('saleCustomer').value = s.customer;
-      document.getElementById('salePaid').value = s.paid || 0;
       document.getElementById('saleNote').value = s.note || '';
-      draftItems = (s.items || []).map(it => ({ ...it }));
+      draftItems = [];
     } else {
       document.getElementById('saleModalTitle').textContent = 'Nueva lista de cliente';
       document.getElementById('editSaleId').value = '';
       document.getElementById('saleCustomer').value = '';
-      document.getElementById('salePaid').value = '0';
       document.getElementById('saleNote').value = '';
       draftItems = [];
     }
@@ -813,7 +994,7 @@
   function renderDraftItems() {
     const wrap = document.getElementById('draftItemsList');
     if (!draftItems.length) {
-      wrap.innerHTML = `<div style="font-size:0.82rem;color:var(--muted);text-align:center;padding:8px;">Aún no agregas artículos</div>`;
+      wrap.innerHTML = `<div style="font-size:0.82rem;color:var(--muted);text-align:center;padding:8px;">Agrega nuevos cargos aquí (no borra los anteriores)</div>`;
       document.getElementById('draftTotal').textContent = '$0.00';
       return;
     }
@@ -839,31 +1020,74 @@
   function saveSale() {
     const editId = document.getElementById('editSaleId').value;
     const customer = document.getElementById('saleCustomer').value.trim();
-    const paid = Math.max(0, parseFloat(document.getElementById('salePaid').value) || 0);
+    const initialPaid = Math.max(0, parseFloat(document.getElementById('saleInitialPaid').value) || 0);
+    const initialMethod = document.getElementById('saleInitialMethod').value;
     const note = document.getElementById('saleNote').value.trim();
+    const dateNow = todayIso();
 
     if (!customer) return showToast('Escribe el nombre del comprador');
-    if (!draftItems.length) return showToast('Agrega al menos un artículo');
+    if (!editId && !draftItems.length && initialPaid <= 0) {
+      return showToast('Agrega al menos un artículo o abono');
+    }
 
-    const total = draftItems.reduce((sum, it) => sum + (Number(it.qty) || 1) * (Number(it.price) || 0), 0);
+    const newCargoMovs = draftItems.map(it => {
+      const qty = Number(it.qty) || 1;
+      const price = Number(it.price) || 0;
+      return {
+        id: 'm_' + Date.now() + Math.random().toString(36).slice(2, 6),
+        type: 'cargo',
+        concept: `${qty}x ${it.name}`,
+        qty,
+        unitPrice: price,
+        amount: qty * price,
+        method: it.fromInventory ? 'Inventario' : 'Libre',
+        date: dateNow
+      };
+    });
 
     if (editId) {
-      const s = state.sales.find(x => x.id === editId);
-      if (s) {
-        s.customer = customer;
-        s.items = draftItems.map(it => ({ ...it }));
-        s.total = total;
-        s.paid = paid;
-        s.note = note;
-        s.updatedAt = Date.now();
+      const idx = state.sales.findIndex(x => x.id === editId);
+      if (idx === -1) return;
+      const s = normalizeSale(state.sales[idx]);
+      s.customer = customer;
+      s.note = note;
+      s.items = [...s.items, ...draftItems];
+      s.movements = [...s.movements, ...newCargoMovs];
+      if (initialPaid > 0) {
+        s.movements.push({
+          id: 'm_' + Date.now() + '_p',
+          type: 'abono',
+          concept: 'Abono registrado',
+          amount: initialPaid,
+          method: initialMethod,
+          date: dateNow
+        });
       }
+      const totals = calcSaleTotals(s.movements);
+      s.total = totals.charges;
+      s.paid = totals.payments;
+      s.updatedAt = Date.now();
+      state.sales[idx] = s;
     } else {
+      const movements = [...newCargoMovs];
+      if (initialPaid > 0) {
+        movements.push({
+          id: 'm_' + Date.now() + '_p',
+          type: 'abono',
+          concept: 'Abono inicial',
+          amount: initialPaid,
+          method: initialMethod,
+          date: dateNow
+        });
+      }
+      const totals = calcSaleTotals(movements);
       state.sales.unshift({
         id: 's_' + Date.now(),
         customer,
         items: draftItems.map(it => ({ ...it })),
-        total,
-        paid,
+        movements,
+        total: totals.charges,
+        paid: totals.payments,
         note,
         createdAt: Date.now()
       });
@@ -873,13 +1097,14 @@
     closeModal('saleModal');
     renderDebts();
     renderSummary();
-    showToast('Lista guardada');
+    showToast('Bitácora actualizada');
   }
 
   function renderDebts() {
     const container = document.getElementById('debtsList');
-    const filtered = state.sales.filter(s => {
-      const balance = Math.max(0, (Number(s.total) || 0) - (Number(s.paid) || 0));
+    const normalized = state.sales.map(normalizeSale);
+    const filtered = normalized.filter(s => {
+      const balance = Math.max(0, s.total - s.paid);
       if (debtFilter === 'pendientes') return balance > 0;
       if (debtFilter === 'pagados') return balance <= 0;
       return true;
@@ -891,34 +1116,38 @@
     }
 
     container.innerHTML = filtered.map(s => {
-      const total = Number(s.total) || 0;
-      const paid = Number(s.paid) || 0;
-      const balance = Math.max(0, total - paid);
+      const balance = Math.max(0, s.total - s.paid);
       const statusBadge = balance > 0
         ? `<span class="badge badge-warn">Debe ${money(balance)}</span>`
         : `<span class="badge badge-ok">Pagado</span>`;
 
-      const lines = (s.items || []).map(it => `
-        <div class="debt-line">
-          <span><b>${it.qty}x</b> ${escapeHtml(it.name)}</span>
-          <span>${money((Number(it.qty) || 1) * (Number(it.price) || 0))}</span>
-        </div>
-      `).join('');
+      const lines = (s.movements || []).map(m => {
+        const isAbono = m.type === 'abono';
+        return `
+          <div class="debt-line">
+            <div style="flex:1;min-width:0;">
+              <div>${escapeHtml(m.concept || (isAbono ? 'Abono' : 'Cargo'))}</div>
+              <div style="font-size:0.74rem;color:var(--muted);">${formatDateMx(m.date)} · ${escapeHtml(m.method || 'Registro')}</div>
+            </div>
+            <div class="${isAbono ? 'mov-abono' : 'mov-cargo'}">${isAbono ? '-' : '+'}${money(m.amount)}</div>
+          </div>
+        `;
+      }).join('');
 
       return `
         <div class="card">
           <div class="row-between">
             <div>
               <div class="item-title">${escapeHtml(s.customer)}</div>
-              <div class="item-meta">Total: ${money(total)} · Abonado: ${money(paid)}</div>
+              <div class="item-meta">Cargos: ${money(s.total)} · Abonado: ${money(s.paid)}</div>
             </div>
             ${statusBadge}
           </div>
           ${s.note ? `<div style="font-size:0.8rem;color:var(--muted);margin-top:6px;">📝 ${escapeHtml(s.note)}</div>` : ''}
-          <div class="debt-items">${lines}</div>
+          <div class="debt-items">${lines || '<div class="item-meta">Sin movimientos</div>'}</div>
           <div class="row wrap">
-            <button class="btn-primary btn-sm" style="flex:1;" onclick="openSaleModal('${s.id}')">+ Agregar / Editar</button>
-            ${balance > 0 ? `<button class="btn-success btn-sm" onclick="openPayModal('${s.id}')">Abonar</button>` : ''}
+            <button class="btn-primary btn-sm" style="flex:1;" onclick="openSaleModal('${s.id}')">+ Cargo / Lista</button>
+            <button class="btn-success btn-sm" onclick="openPayModal('${s.id}')">Abonar</button>
             <button class="btn-light btn-sm" onclick="shareSingleDebt('${s.id}')">Compartir</button>
             <button class="btn-danger btn-sm" onclick="deleteSale('${s.id}')">Eliminar</button>
           </div>
@@ -928,21 +1157,41 @@
   }
 
   function openPayModal(id) {
-    const s = state.sales.find(x => x.id === id);
+    const s = normalizeSale(state.sales.find(x => x.id === id));
     if (!s) return;
-    const balance = Math.max(0, (Number(s.total) || 0) - (Number(s.paid) || 0));
+    const balance = Math.max(0, s.total - s.paid);
     document.getElementById('paySaleId').value = id;
     document.getElementById('payInfo').innerHTML = `<b>${escapeHtml(s.customer)}</b> — Saldo pendiente: <b>${money(balance)}</b>`;
     document.getElementById('payAmount').value = '';
+    document.getElementById('payDate').value = todayIso();
+    document.getElementById('payMethod').value = 'Transferencia';
     openModal('payModal');
   }
 
   function applyPayment() {
     const id = document.getElementById('paySaleId').value;
     const amount = parseFloat(document.getElementById('payAmount').value) || 0;
-    const s = state.sales.find(x => x.id === id);
-    if (!s || amount <= 0) return showToast('Ingresa un monto válido');
-    s.paid = Math.min(Number(s.total) || 0, (Number(s.paid) || 0) + amount);
+    const date = document.getElementById('payDate').value || todayIso();
+    const method = document.getElementById('payMethod').value || 'Efectivo';
+
+    const idx = state.sales.findIndex(x => x.id === id);
+    if (idx === -1 || amount <= 0) return showToast('Ingresa un monto válido');
+
+    const s = normalizeSale(state.sales[idx]);
+    s.movements.push({
+      id: 'm_' + Date.now(),
+      type: 'abono',
+      concept: 'Abono',
+      amount,
+      method,
+      date
+    });
+    const totals = calcSaleTotals(s.movements);
+    s.total = totals.charges;
+    s.paid = totals.payments;
+    s.updatedAt = Date.now();
+    state.sales[idx] = s;
+
     saveData();
     closeModal('payModal');
     renderDebts();
@@ -952,9 +1201,29 @@
 
   function payFull() {
     const id = document.getElementById('paySaleId').value;
-    const s = state.sales.find(x => x.id === id);
-    if (!s) return;
-    s.paid = Number(s.total) || 0;
+    const date = document.getElementById('payDate').value || todayIso();
+    const method = document.getElementById('payMethod').value || 'Efectivo';
+    const idx = state.sales.findIndex(x => x.id === id);
+    if (idx === -1) return;
+
+    const s = normalizeSale(state.sales[idx]);
+    const balance = Math.max(0, s.total - s.paid);
+    if (balance <= 0) return showToast('Ya está liquidada');
+
+    s.movements.push({
+      id: 'm_' + Date.now(),
+      type: 'abono',
+      concept: 'Liquidación total',
+      amount: balance,
+      method,
+      date
+    });
+    const totals = calcSaleTotals(s.movements);
+    s.total = totals.charges;
+    s.paid = totals.payments;
+    s.updatedAt = Date.now();
+    state.sales[idx] = s;
+
     saveData();
     closeModal('payModal');
     renderDebts();
@@ -987,24 +1256,23 @@
   }
 
   function shareSingleDebt(id) {
-    const s = state.sales.find(x => x.id === id);
+    const s = normalizeSale(state.sales.find(x => x.id === id));
     if (!s) return;
-    const total = Number(s.total) || 0;
-    const paid = Number(s.paid) || 0;
-    const balance = Math.max(0, total - paid);
-    const itemsText = (s.items || []).map(it =>
-      `• ${it.qty}x ${it.name} - ${money((Number(it.qty) || 1) * (Number(it.price) || 0))}`
-    ).join('\n');
-    const msg = `Spaik Store - Cuenta de ${s.customer}\n\n${itemsText}\n\nTotal: ${money(total)}\nAbonado: ${money(paid)}\nResta: ${money(balance)}`;
+    const balance = Math.max(0, s.total - s.paid);
+    const movsText = (s.movements || []).map(m => {
+      const sign = m.type === 'abono' ? '-' : '+';
+      return `• [${formatDateMx(m.date)}] ${m.concept}: ${sign}${money(m.amount)} (${m.method || ''})`;
+    }).join('\n');
+    const msg = `Spaik Store - Cuenta de ${s.customer}\n\n${movsText}\n\nCargos: ${money(s.total)}\nAbonado: ${money(s.paid)}\nSaldo pendiente: ${money(balance)}`;
     shareText('Cuenta ' + s.customer, msg);
   }
 
   function exportAllDebts() {
-    const pending = state.sales.filter(s => (Number(s.total) || 0) - (Number(s.paid) || 0) > 0);
+    const pending = state.sales.map(normalizeSale).filter(s => s.total - s.paid > 0);
     if (!pending.length) return showToast('No hay adeudos pendientes');
     let grand = 0;
     const lines = pending.map(s => {
-      const bal = Math.max(0, (Number(s.total) || 0) - (Number(s.paid) || 0));
+      const bal = Math.max(0, s.total - s.paid);
       grand += bal;
       return `• ${s.customer}: ${money(bal)}`;
     }).join('\n');
@@ -1016,8 +1284,9 @@
   function renderSummary() {
     const totalProducts = state.products.length;
     const outOfStock = state.products.filter(p => (Number(p.qty) || 0) <= 0).length;
-    const totalPending = state.sales.reduce((sum, s) => sum + Math.max(0, (Number(s.total) || 0) - (Number(s.paid) || 0)), 0);
-    const debtors = state.sales.filter(s => (Number(s.total) || 0) - (Number(s.paid) || 0) > 0).length;
+    const normalizedSales = state.sales.map(normalizeSale);
+    const totalPending = normalizedSales.reduce((sum, s) => sum + Math.max(0, s.total - s.paid), 0);
+    const debtors = normalizedSales.filter(s => s.total - s.paid > 0).length;
 
     document.getElementById('statsGrid').innerHTML = `
       <div class="stat-box">
@@ -1047,7 +1316,7 @@
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `spaik-store-respaldo-${new Date().toISOString().slice(0,10)}.json`;
+    a.download = `spaik-store-respaldo-${todayIso()}.json`;
     a.click();
     showToast('Respaldo descargado');
   }
@@ -1062,7 +1331,12 @@
         if (!Array.isArray(data.products) || !Array.isArray(data.sales)) {
           return showToast('Archivo no válido');
         }
-        state = data;
+        state = {
+          sections: Array.isArray(data.sections) && data.sections.length ? data.sections : [...defaultData.sections],
+          products: data.products,
+          sales: data.sales.map(normalizeSale),
+          showQty: typeof data.showQty === 'boolean' ? data.showQty : true
+        };
         saveData();
         renderAll();
         showToast('Respaldo restaurado');
@@ -1082,6 +1356,7 @@
     return String(str).replace(/'/g, "\\'");
   }
 
+  initTransferCard();
   renderAll();
 </script>
 </body>
